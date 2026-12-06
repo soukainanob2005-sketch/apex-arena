@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApexArena</title>
+<style>
+  :root {
+    --bg:#f2f6f3; --card:#ffffff; --mint:#e3f5e8; --mint2:#c9ecd5; --ink:#15231b; --muted:#6a7b71;
+    --line:#e2eae4; --accent:#1f9d6b; --accent-d:#17795a; --bleu:#2b7fd0; --warn:#d99a1b; --bad:#d9534f;
+    --ombre:0 10px 30px rgba(31,80,55,.08); --rayon:22px;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif; display:flex; flex-direction:column; }
+  button, select, input { font-family:inherit; }
+  .cache { display:none !important; }
+  .ic { width:20px; height:20px; display:block; }
+
+  .entete { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 28px;
+            background:rgba(255,255,255,.85); border-bottom:1px solid var(--line); }
+  .marque { display:flex; align-items:center; gap:10px; font-size:19px; }
+  .logo { width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,#34c38f,#1f9d6b); }
+  .titre { text-align:center; }
+  .titre b { display:block; font-size:15px; }
+  .titre small { color:var(--muted); font-size:12px; }
+  .droite-entete { display:flex; align-items:center; gap:14px; }
+  .candidat { display:flex; align-items:center; gap:10px; }
+  .candidat b { display:block; font-size:13px; }
+  .candidat small { color:var(--muted); font-size:11px; }
+  .pastille { width:34px; height:34px; border-radius:50%; background:var(--mint2); color:var(--accent-d);
+              display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; }
+  .icone { width:38px; height:38px; border-radius:11px; border:1px solid var(--line); background:#fff;
+           color:var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center;
+           transition:background .2s, transform .15s; }
+  .icone:hover { background:var(--mint); }
+
+  main { flex:1; display:grid; grid-template-columns:minmax(0,1.25fr) minmax(360px,1fr); gap:22px;
+         padding:22px 28px 26px; min-height:0; }
+  @media (max-width:1000px) { main { grid-template-columns:1fr; } .tuile { min-height:460px; } }
+
+  .colonne-video { min-width:0; }
+  .tuile { position:relative; height:calc(100vh - 118px); min-height:520px; border-radius:30px; overflow:hidden;
+           background:#cfe3df; box-shadow:var(--ombre); border:1px solid var(--line); }
+  .decor { position:absolute; inset:0;
+           background:
+             radial-gradient(ellipse 28% 38% at 88% 22%, rgba(255,255,255,.95), rgba(255,255,255,0) 70%),
+             radial-gradient(ellipse 18% 24% at 18% 62%, rgba(255,214,160,.55), rgba(255,214,160,0) 70%),
+             linear-gradient(100deg, #5f8f98 0%, #86b0b3 32%, #cfe6dc 68%, #e8f6ec 100%); }
+  .decor::after { content:""; position:absolute; inset:0;
+                  background:radial-gradient(ellipse at 50% 40%, rgba(255,255,255,0) 55%, rgba(20,40,35,.22) 100%); }
+  #avatar { position:absolute; inset:0; }
+
+  .pill { position:absolute; display:flex; align-items:center; gap:8px; padding:7px 14px; border-radius:999px;
+          background:rgba(255,255,255,.92); box-shadow:0 4px 14px rgba(20,50,40,.12); font-size:13px; font-weight:600; }
+  .statut { top:18px; left:18px; } .reseau { top:18px; right:18px; font-weight:500; color:var(--muted); }
+  .point { width:9px; height:9px; border-radius:50%; background:#aab7b0; }
+  .point.parle { background:var(--accent); animation:pulse 1s infinite; }
+  .point.ecoute { background:var(--bleu); animation:pulse 1.4s infinite; }
+  .point.reflechit { background:var(--warn); animation:pulse .8s infinite; }
+  .point.ok { background:var(--accent); } .point.ko { background:var(--bad); }
+  @keyframes pulse { 50% { opacity:.35; transform:scale(.85); } }
+  .plaque { position:absolute; left:18px; bottom:18px; padding:10px 16px; border-radius:16px;
+            background:rgba(255,255,255,.92); box-shadow:0 4px 14px rgba(20,50,40,.12); }
+  .plaque b { display:block; font-size:15px; } .plaque span { color:var(--muted); font-size:12px; }
+
+  .chargement { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center;
+                justify-content:center; gap:16px; background:rgba(242,246,243,.96); text-align:center; padding:24px; }
+  .spinner { width:42px; height:42px; border-radius:50%; border:3px solid var(--mint2); border-top-color:var(--accent);
+             animation:tourne 1s linear infinite; }
+  .spinner.stop { display:none; }
+  @keyframes tourne { to { transform:rotate(360deg); } }
+  .chargement p { margin:0; color:var(--muted); max-width:340px; line-height:1.5; }
+  .chargement button { border:0; background:var(--accent); color:#fff; border-radius:12px; padding:10px 20px;
+                       font-size:14px; font-weight:600; cursor:pointer; }
+
+  .colonne-droite { display:flex; flex-direction:column; gap:16px; min-width:0; min-height:0; }
+  .carte { background:var(--card); border:1px solid var(--line); border-radius:var(--rayon); box-shadow:var(--ombre); }
+  .info { padding:16px 20px; background:linear-gradient(135deg,#f4fbf6,#e3f5e8); }
+  .info-ligne { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:12px; }
+  .info small { display:block; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.8px; }
+  .info b { font-size:16px; }
+  .info select { margin-top:4px; border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 10px; font-size:13px; }
+  .progres { height:7px; border-radius:6px; background:rgba(31,157,107,.15); overflow:hidden; }
+  .progres i { display:block; height:100%; width:0; background:linear-gradient(90deg,#34c38f,#1f9d6b); transition:width .6s ease; }
+
+  .principal { position:relative; flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+  .onglets { display:flex; gap:6px; padding:12px 14px 0; }
+  .onglets button { border:0; background:transparent; padding:9px 14px; border-radius:11px; font-size:14px;
+                    font-weight:600; color:var(--muted); cursor:pointer; }
+  .onglets button.actif { background:var(--mint); color:var(--accent-d); }
+  .vue { flex:1; display:flex; flex-direction:column; gap:12px; padding:14px 18px; min-height:0; }
+  #vueJury { overflow:auto; }
+
+  .courant { background:var(--mint); border-radius:16px; padding:14px 16px; }
+  .courant small { display:block; color:var(--accent-d); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; margin-bottom:4px; }
+  .courant.candidat-actif { background:#e8f1fb; } .courant.candidat-actif small { color:var(--bleu); }
+  .courant p { margin:0; font-size:18px; line-height:1.45; min-height:52px; }
+  .courant p.vide { color:var(--muted); font-size:15px; }
+
+  .fil { flex:1; overflow:auto; display:flex; flex-direction:column; gap:10px; padding-right:4px; min-height:90px; }
+  .bulle { max-width:86%; padding:10px 14px; border-radius:16px; font-size:14px; line-height:1.45; }
+  .bulle small { display:block; font-size:10px; text-transform:uppercase; letter-spacing:.8px; margin-bottom:2px; opacity:.7; }
+  .bulle.recruteur { align-self:flex-start; background:#f1f5f2; border-bottom-left-radius:5px; }
+  .bulle.candidat { align-self:flex-end; background:var(--accent); color:#fff; border-bottom-right-radius:5px; }
+
+  .onde-bloc { display:flex; align-items:center; gap:12px; background:#f7faf8; border:1px solid var(--line);
+               border-radius:14px; padding:8px 14px; }
+  #onde { flex:1; height:50px; width:100%; display:block; }
+  #ondeLabel { font-size:12px; color:var(--muted); min-width:92px; text-align:right; }
+  .saisie { display:flex; gap:8px; }
+  .saisie input { flex:1; border:1px solid var(--line); border-radius:12px; padding:10px 14px; font-size:14px; background:#fff; }
+  .saisie input:disabled { background:#f4f7f5; }
+
+  .controles { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:14px 18px; border-top:1px solid var(--line); background:#fbfdfc; }
+  .rond { width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:#fff; color:var(--ink);
+          cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .2s, transform .15s; }
+  .rond:hover { background:var(--mint); transform:translateY(-1px); }
+  .rond.coupe { background:#fdecec; color:var(--bad); border-color:#f3c9c8; }
+  .rond.actif-pause { background:var(--mint2); color:var(--accent-d); }
+  select.compact { border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px 10px; font-size:13px; }
+  select:disabled { opacity:.55; }
+  .primaire { margin-left:auto; border:0; background:var(--accent); color:#fff; border-radius:14px; padding:12px 22px;
+              font-size:14px; font-weight:600; cursor:pointer; transition:background .2s; }
+  .primaire:hover:not(:disabled) { background:var(--accent-d); } .primaire:disabled { opacity:.45; cursor:default; }
+  .fin { margin-left:auto; display:flex; align-items:center; gap:8px; border:1px solid #f0c4c3; background:#fdecec;
+         color:var(--bad); border-radius:14px; padding:11px 18px; font-size:14px; font-weight:600; cursor:pointer; }
+
+  .reglages { position:absolute; right:16px; bottom:78px; width:290px; z-index:10; background:#fff; border:1px solid var(--line);
+              border-radius:18px; box-shadow:0 18px 40px rgba(20,50,40,.18); padding:16px 18px; }
+  .reglages h4 { margin:0 0 12px; font-size:14px; }
+  .reglages label { display:block; font-size:12px; color:var(--muted); margin-bottom:12px; }
+  .reglages label span { float:right; color:var(--ink); font-weight:600; }
+  .reglages input[type=range] { width:100%; accent-color:var(--accent); margin-top:6px; }
+
+  .vide-jury { color:var(--muted); font-size:14px; }
+  .annote h5 { margin:6px 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); }
+  .surligne { font-size:14px; line-height:1.7; }
+</style>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js/+esm",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+  "talkinghead": "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.7/modules/talkinghead.mjs"
+}}
+</script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3"/></symbol>
+    <symbol id="i-mic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="i-son" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-son-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M16 9l5 6"/><path d="M21 9l-5 6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7V5z"/></symbol>
+    <symbol id="i-reglages" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8"/><path d="M18 6h2"/><path d="M4 12h2"/><path d="M12 12h8"/><path d="M4 18h10"/><path d="M20 18h0"/><circle cx="15" cy="6" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="18" r="2.2"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+    <symbol id="i-envoyer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></symbol>
+  </defs>
+</svg>
+
+<header class="entete">
+  <div class="marque"><span class="logo"></span><b>ApexArena</b></div>
+  <div class="titre"><b>Entretien d'embauche</b><small id="sousTitre">Simulation avec jury multi-agents</small></div>
+  <div class="droite-entete">
+    <button class="icone" id="btnReglagesHaut" title="Réglages" aria-label="Réglages"><svg class="ic"><use href="#i-reglages"/></svg></button>
+    <div class="candidat"><span class="pastille">CA</span><div><b>Candidat</b><small id="dateSession"></small></div></div>
+  </div>
+</header>
+
+<main>
+  <section class="colonne-video">
+    <div class="tuile">
+      <div class="decor"></div>
+      <div id="avatar"></div>
+      <div class="pill statut"><span class="point" id="point"></span><span id="txtStatut">Hors ligne</span></div>
+      <div class="pill reseau"><span class="point ok" id="pointReseau"></span><span id="txtReseau">Connexion</span></div>
+      <div class="plaque"><b>Thomas Martin</b><span>Recruteur IA, ApexArena</span></div>
+      <div class="chargement" id="chargement">
+        <div class="spinner" id="spinner"></div>
+        <p id="msgChargement">Chargement de l'interviewer</p>
+        <button id="btnRecharger" class="cache">Réessayer</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="colonne-droite">
+    <div class="carte info">
+      <div class="info-ligne">
+        <div><small>Étape en cours</small><b id="etapeTxt">En attente du démarrage</b></div>
+        <label><small>Scénario</small>
+          <select id="scenario">
+            <option value="general">Général</option><option value="tech">Technique</option>
+            <option value="banque">Banque</option><option value="callcenter">Centre d'appels</option>
+          </select>
+        </label>
+      </div>
+      <div class="progres"><i id="progres"></i></div>
+    </div>
+
+    <div class="carte principal">
+      <div class="onglets">
+        <button class="actif" data-onglet="conv">Conversation</button>
+        <button data-onglet="jury">Évaluation du jury</button>
+      </div>
+
+      <div class="vue" id="vueConv">
+        <div class="courant" id="courant"><small id="courantQui">Thomas</small><p id="courantTxt" class="vide">La phrase en cours apparaîtra ici.</p></div>
+        <div class="fil" id="fil"></div>
+        <div class="onde-bloc"><canvas id="onde"></canvas><span id="ondeLabel">Au repos</span></div>
+        <form class="saisie" id="saisie">
+          <input id="texte" type="text" autocomplete="off" disabled placeholder="Votre réponse s'écrit ici si le micro est coupé">
+          <button type="submit" class="icone" aria-label="Envoyer"><svg class="ic"><use href="#i-envoyer"/></svg></button>
+        </form>
+      </div>
+
+      <div class="vue cache" id="vueJury">
+        <div id="penseesJury" class="vide-jury">Le tableau de bord du jury apparaîtra après votre première réponse notée.</div>
+        <div id="derniereReponse" class="annote"></div>
+      </div>
+
+      <div class="controles">
+        <button class="rond" id="btnMicro" title="Activer ou couper le micro" aria-label="Micro"><svg class="ic"><use href="#i-mic"/></svg></button>
+        <button class="rond" id="btnSon" title="Activer ou couper le son" aria-label="Son"><svg class="ic"><use href="#i-son"/></svg></button>
+        <button class="rond" id="btnPause" title="Mettre en pause après la phrase en cours" aria-label="Pause"><svg class="ic"><use href="#i-pause"/></svg></button>
+        <button class="rond" id="btnReglages" title="Réglages de la voix" aria-label="Réglages"><svg class="ic"><use href="#i-reglages"/></svg></button>
+        <select class="compact" id="langue" aria-label="Langue">
+          <option value="fr">Français</option><option value="en">English</option>
+        </select>
+        <button class="primaire" id="btnDemarrer" disabled>Démarrer l'entretien</button>
+        <button class="fin cache" id="btnFin"><svg class="ic"><use href="#i-stop"/></svg>Terminer</button>
+      </div>
+
+      <div class="reglages cache" id="reglages">
+        <h4>Réglages de la voix</h4>
+        <label>Volume de Thomas <span id="volVal">100 %</span>
+          <input type="range" id="volume" min="0" max="2" step="0.1" value="1"></label>
+        <label>Délai de silence avant sa réponse <span id="silVal">3 s</span>
+          <input type="range" id="silence" min="2" max="6" step="0.5" value="3"></label>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script src="/avatar/jury.js"></script>
+<script type="module">
+// ---------- Réglages ----------
+// Pour essayer un autre avatar ou régler le regard sans toucher au code :
+//   http://localhost:5000/?avatar=avatar2.glb&corps=F&angle=-0.3
+const params = new URLSearchParams(location.search);
+const AVATAR = params.get("avatar") || "avatar.glb";
+const CORPS = params.get("corps") || "M";
+const ANGLE_TETE = parseFloat(params.get("angle") ?? "-0.2");
+let TOTAL_QUESTIONS = 6;       // mis à jour automatiquement par le serveur
+const PAUSE = 350;             // petite pause entre deux phrases
+const NOM = "Thomas";
+let silenceMs = 3000;
+let volume = 1;
+
+const codes = { fr: "fr-FR", en: "en-US" };
+const scenarios = { general: "Général", tech: "Technique", banque: "Banque", callcenter: "Centre d'appels" };
+const $ = id => document.getElementById(id);
+const L = () => $("langue").value;
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+const hasard = a => a[Math.floor(Math.random() * a.length)];
+
+const textes = {
+  fr: {
+    accueil: ["Bonjour et bienvenue. Je m'appelle Thomas, je mène cet entretien. Installez-vous, prenez votre temps.",
+              "Avant de commencer, comment s'est passé votre trajet ?"],
+    apres: "Très bien, merci. Alors, nous commençons.",
+    reactions: {
+      nod:     ["Très bien, c'est clair.", "Excellent, j'apprécie cette précision.", "Voilà qui est solide."],
+      frown:   ["Hum, il me manque un exemple concret.", "Je reste sur ma faim, j'attendais plus de précision.", "C'est un peu léger."],
+      neutral: ["D'accord, merci.", "Je vois.", "Bien noté."]
+    },
+    fin: ["Nous avons terminé. Merci pour vos réponses.", "Nous allons maintenant délibérer."]
+  },
+  en: {
+    accueil: ["Hello and welcome. My name is Thomas, I will run this interview. Please take a seat, take your time.",
+              "Before we start, how was your trip here?"],
+    apres: "Great, thank you. Let us begin.",
+    reactions: {
+      nod:     ["Very good, that is clear.", "Excellent, I appreciate the detail.", "That is solid."],
+      frown:   ["Hmm, I am missing a concrete example.", "I would like more detail.", "That is a bit light."],
+      neutral: ["Alright, thank you.", "I see.", "Noted."]
+    },
+    fin: ["We are done. Thank you for your answers.", "We will now deliberate."]
+  }
+};
+
+// ---------- État ----------
+let head = null, actif = false, reco = null, recoId = 0, attente = null;
+let micOn = true, sonOn = true, enPause = false;
+let etape = "accueil", qNum = 0, enRelance = false;
+let premiereQuestion = "", derniereReaction = "";
+let micStream = null, analyseur = null, donneesOnde = null;
+
+// ---------- Interface ----------
+function setStatut(mode, texte) {
+  $("txtStatut").textContent = texte;
+  $("point").className = "point " + (mode || "");
+}
+function majIcones() {
+  $("btnMicro").querySelector("use").setAttribute("href", micOn ? "#i-mic" : "#i-mic-off");
+  $("btnMicro").classList.toggle("coupe", !micOn);
+  $("btnSon").querySelector("use").setAttribute("href", sonOn ? "#i-son" : "#i-son-off");
+  $("btnSon").classList.toggle("coupe", !sonOn);
+  $("btnPause").querySelector("use").setAttribute("href", enPause ? "#i-play" : "#i-pause");
+  $("btnPause").classList.toggle("actif-pause", enPause);
+}
+function majEntree() {
+  const t = $("texte");
+  t.disabled = !attente;
+  t.placeholder = attente ? "Parlez, ou écrivez votre réponse ici" : "Votre réponse s'écrit ici quand c'est votre tour";
+}
+function afficherCourant(texte, qui) {
+  const bloc = $("courant"), p = $("courantTxt");
+  bloc.classList.toggle("candidat-actif", qui === "candidat");
+  $("courantQui").textContent = qui === "candidat" ? "Vous" : NOM;
+  p.textContent = texte || "La phrase en cours apparaîtra ici.";
+  p.classList.toggle("vide", !texte);
+}
+function ajouterMessage(qui, texte) {
+  const b = document.createElement("div");
+  b.className = "bulle " + qui;
+  const s = document.createElement("small");
+  s.textContent = qui === "candidat" ? "Vous" : NOM;
+  b.append(s, document.createTextNode(texte));
+  $("fil").appendChild(b);
+  $("fil").scrollTop = $("fil").scrollHeight;
+}
+function majProgression() {
+  let txt = "En attente du démarrage", pct = 0;
+  if (etape === "accueil") { txt = "Accueil et présentation"; pct = 0; }
+  else if (etape === "question") {
+    txt = enRelance ? "Relance sur la question " + qNum : "Question " + qNum + " sur " + TOTAL_QUESTIONS;
+    pct = (qNum - 1) / TOTAL_QUESTIONS * 100;
+  } else if (etape === "fin") { txt = "Conclusion"; pct = 100; }
+  $("etapeTxt").textContent = txt;
+  $("progres").style.width = pct + "%";
+}
+
+// onglets
+document.querySelectorAll(".onglets button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".onglets button").forEach(x => x.classList.toggle("actif", x === b));
+  $("vueConv").classList.toggle("cache", b.dataset.onglet !== "conv");
+  $("vueJury").classList.toggle("cache", b.dataset.onglet !== "jury");
+}));
+
+// connexion au serveur
+async function verifierReseau() {
+  try {
+    const r = await fetch("/ping", { cache: "no-store" });
+    if (!r.ok) throw new Error();
+    $("pointReseau").className = "point ok"; $("txtReseau").textContent = "Serveur connecté";
+  } catch (e) {
+    $("pointReseau").className = "point ko"; $("txtReseau").textContent = "Serveur hors ligne";
+  }
+}
+verifierReseau(); setInterval(verifierReseau, 8000);
+$("dateSession").textContent = new Date().toLocaleDateString("fr-FR");
+$("scenario").addEventListener("change", () => {
+  $("sousTitre").textContent = "Scénario : " + scenarios[$("scenario").value];
+});
+
+// ---------- Onde sonore (calculée à partir de l'audio réel) ----------
+const cv = $("onde"), cx = cv.getContext("2d");
+const N = 56, hist = new Array(N).fill(0);
+let niveauSource = () => 0, modeOnde = "repos";
+let env = null, envDebut = 0;
+
+function dimensionnerOnde() {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, r.width * d); cv.height = Math.max(1, r.height * d);
+}
+window.addEventListener("resize", dimensionnerOnde);
+dimensionnerOnde();
+
+function setOnde(mode, source) {
+  modeOnde = mode; niveauSource = source || (() => 0);
+  $("ondeLabel").textContent = mode === "recruteur" ? "Thomas parle" : mode === "candidat" ? "Vous parlez" : "Au repos";
+}
+function enveloppe(buf) {
+  const d = buf.getChannelData(0), w = Math.max(1, Math.floor(buf.sampleRate * 0.02));
+  const n = Math.floor(d.length / w), out = new Float32Array(n);
+  let max = 0.0001;
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let j = 0; j < w; j++) { const x = d[i * w + j]; s += x * x; }
+    out[i] = Math.sqrt(s / w); if (out[i] > max) max = out[i];
+  }
+  for (let i = 0; i < n; i++) out[i] = Math.min(1, out[i] / max);
+  return out;
+}
+function niveauRecruteur() {
+  if (!env) return 0;
+  const i = Math.floor((performance.now() - envDebut) / 20);
+  return i >= 0 && i < env.length ? env[i] : 0;
+}
+function niveauCandidat() {
+  if (!analyseur) return 0;
+  analyseur.getByteTimeDomainData(donneesOnde);
+  let s = 0;
+  for (let i = 0; i < donneesOnde.length; i++) { const x = (donneesOnde[i] - 128) / 128; s += x * x; }
+  return Math.min(1, Math.sqrt(s / donneesOnde.length) * 4);
+}
+function dessinerOnde() {
+  hist.push(niveauSource()); hist.shift();
+  const w = cv.width, h = cv.height;
+  cx.clearRect(0, 0, w, h);
+  const g = cx.createLinearGradient(0, 0, w, 0);
+  if (modeOnde === "candidat") { g.addColorStop(0, "#2b7fd0"); g.addColorStop(1, "#1f9d6b"); }
+  else { g.addColorStop(0, "#1f9d6b"); g.addColorStop(1, "#7bd7a8"); }
+  cx.fillStyle = g;
+  const pas = w / N, largeur = pas * 0.55;
+  for (let i = 0; i < N; i++) {
+    const hauteur = Math.max(h * 0.06, hist[i] * h * 0.95);
+    const x = i * pas + (pas - largeur) / 2, y = (h - hauteur) / 2;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(x, y, largeur, hauteur, largeur / 2); else cx.rect(x, y, largeur, hauteur);
+    cx.fill();
+  }
+  requestAnimationFrame(dessinerOnde);
+}
+requestAnimationFrame(dessinerOnde);
+
+// ---------- Avatar 3D ----------
+function expression(reaction) {
+  if (!head) return;
+  try { head.setMood(reaction === "nod" ? "happy" : reaction === "frown" ? "sad" : "neutral"); } catch (e) {}
+}
+function appliquerVolume() {
+  try { if (head) head.setMixerGain(sonOn ? volume : 0, null, 0.1); } catch (e) {}
+}
+async function initAvatar() {
+  try {
+    const { TalkingHead } = await import("talkinghead");
+    head = new TalkingHead($("avatar"), {
+      lipsyncModules: ["fr", "en"], cameraView: "upper", cameraRotateEnable: false,
+      mixerGainSpeech: 1
+    });
+    await head.showAvatar({
+      url: "/avatar/" + AVATAR, body: CORPS, avatarMood: "neutral", lipsyncLang: "fr",
+      baseline: { headRotateX: ANGLE_TETE }
+    }, ev => {
+      if (ev.lengthComputable)
+        $("msgChargement").textContent = "Chargement de l'interviewer, " + Math.round(ev.loaded / ev.total * 100) + " %";
+    });
+    appliquerVolume();
+    $("chargement").classList.add("cache");
+    $("btnDemarrer").disabled = false;
+    setStatut("", "Prêt");
+  } catch (e) {
+    console.error(e);
+    $("spinner").classList.add("stop");
+    $("msgChargement").textContent = "Impossible de charger l'interviewer. Vérifiez la connexion internet et la présence du fichier avatar/" + AVATAR + ".";
+    $("btnRecharger").classList.remove("cache");
+  }
+}
+$("btnRecharger").addEventListener("click", () => location.reload());
+
+// ---------- Voix : Python génère l'audio, l'avatar le joue ----------
+function b64versBuffer(b64) {
+  const bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr.buffer;
+}
+function contexteAudio() {
+  return head.audioCtx || (window.__ctx = window.__ctx || new AudioContext());
+}
+async function preparer(texte) {
+  try {
+    const r = await fetch("/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ text: texte, lang: L() }) });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    const buf = await contexteAudio().decodeAudioData(b64versBuffer(d.audio));
+    return { texte, buf, mots: d.words };
+  } catch (e) {
+    console.warn("[voix] repli sur la voix du navigateur :", e);
+    return { texte, buf: null, mots: [] };
+  }
+}
+function jouer(p) {
+  return new Promise(resolve => {
+    let fini = false;
+    const fin = () => { if (!fini) { fini = true; setOnde("repos"); resolve(); } };
+
+    if (!p.buf) {                                   // secours : voix du navigateur, sans synchro labiale
+      const u = new SpeechSynthesisUtterance(p.texte);
+      u.lang = codes[L()]; u.volume = sonOn ? Math.min(1, volume) : 0;
+      u.onend = fin; u.onerror = fin;
+      speechSynthesis.speak(u);
+      setTimeout(fin, 20000);
+      return;
+    }
+
+    let words, wtimes, wdurations;
+    if (p.mots && p.mots.length) {
+      words = p.mots.map(w => w.text);
+      wtimes = p.mots.map(w => w.offset);
+      wdurations = p.mots.map(w => w.duration);
+    } else {                                        // temps estimés d'après la longueur des mots
+      words = p.texte.split(/\s+/).filter(Boolean);
+      const total = p.buf.duration * 1000;
+      const poids = words.map(m => m.length + 1);
+      const somme = poids.reduce((a, b) => a + b, 0);
+      wtimes = []; wdurations = [];
+      let t = 0;
+      for (const x of poids) { const dur = total * x / somme; wtimes.push(t); wdurations.push(dur); t += dur; }
+    }
+
+    env = enveloppe(p.buf); envDebut = performance.now();
+    setOnde("recruteur", niveauRecruteur);
+    head.speakAudio({ audio: p.buf, words, wtimes, wdurations }, { lipsyncLang: L() });
+
+    let marque = false, delai = false;
+    const verifier = () => { if (marque && delai) fin(); };
+    setTimeout(() => { delai = true; verifier(); }, p.buf.duration * 1000 + 300);
+    try { head.speakMarker(() => { marque = true; verifier(); }); } catch (e) { marque = true; }
+    setTimeout(fin, p.buf.duration * 1000 + 3500);
+  });
+}
+async function attendreReprise() { while (enPause && actif) await attendre(200); }
+
+async function dire(phrases, reaction, apres) {
+  if (!actif) return;
+  if (!phrases.length) { apres(); return; }
+  setStatut("reflechit", "Thomas réfléchit");
+  const preparees = phrases.map(preparer);          // les voix sont générées en parallèle
+  expression(reaction);
+  for (const promesse of preparees) {
+    const p = await promesse;
+    await attendreReprise();
+    if (!actif) return;
+    setStatut("parle", "Thomas parle");
+    afficherCourant(p.texte, "recruteur");
+    await jouer(p);
+    if (!actif) return;
+    ajouterMessage("recruteur", p.texte);
+    await attendre(PAUSE);
+  }
+  if (!actif) return;
+  expression("neutral");
+  apres();
+}
+
+// ---------- Micro : écoute continue, attend le silence ----------
+function arreterEcoute() {
+  recoId++;
+  try { if (reco) reco.abort(); } catch (e) {}
+  reco = null;
+}
+function ecouter(handler) {
+  if (!actif || !micOn || enPause) return;
+  const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Reco) { setStatut("", "Micro non pris en charge : utilisez Edge ou Chrome"); return; }
+  const id = ++recoId;
+  reco = new Reco();
+  reco.lang = codes[L()];
+  reco.interimResults = true;
+  reco.continuous = true;
+  let final = "", minuteur = null;
+  reco.onstart = () => {
+    if (id !== recoId) return;
+    setStatut("ecoute", "Thomas vous écoute");
+    setOnde("candidat", niveauCandidat);
+    afficherCourant("", "candidat");
+  };
+  reco.onresult = e => {
+    if (id !== recoId) return;
+    let t = "";
+    for (const r of e.results) t += r[0].transcript;
+    final = t;
+    afficherCourant(t, "candidat");
+    clearTimeout(minuteur);
+    minuteur = setTimeout(() => { try { reco.stop(); } catch (x) {} }, silenceMs);
+  };
+  reco.onerror = e => {
+    if (id !== recoId) return;
+    if (e.error === "not-allowed") { micOn = false; majIcones(); setStatut("", "Micro refusé : autorisez-le dans le navigateur"); }
+    else if (e.error === "network") { setStatut("", "Reconnaissance vocale indisponible : écrivez votre réponse"); }
+  };
+  reco.onend = () => {
+    clearTimeout(minuteur);
+    if (id !== recoId || !actif) return;
+    if (final.trim() === "") {
+      setTimeout(() => { if (id === recoId && actif && micOn && !enPause) ecouter(handler); }, 300);
+      return;
+    }
+    recoId++;
+    soumettre(final, handler);
+  };
+  try { reco.start(); } catch (e) { console.warn(e); }
+}
+async function ouvrirEcoute(handler) {
+  attente = handler; majEntree();
+  await attendreReprise();
+  if (!actif || attente !== handler) return;
+  if (!micOn) { setStatut("", "Micro coupé : écrivez votre réponse"); setOnde("repos"); return; }
+  ecouter(handler);
+}
+function soumettre(texte, handler) {
+  if (attente !== handler) return;
+  attente = null; majEntree(); setOnde("repos");
+  ajouterMessage("candidat", texte);
+  afficherCourant("", "");
+  handler(texte);
+}
+$("saisie").addEventListener("submit", e => {
+  e.preventDefault();
+  const t = $("texte").value.trim();
+  if (!t || !attente) return;
+  const h = attente;
+  arreterEcoute();
+  $("texte").value = "";
+  soumettre(t, h);
+});
+
+// ---------- Liaison avec Python : Thomas (LLM) et les agents ----------
+async function appeler(url, corps) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                               body: JSON.stringify(corps) });
+  return r.json();
+}
+function varie(liste) {
+  const choix = liste.filter(x => x !== derniereReaction);
+  derniereReaction = hasard(choix.length ? choix : liste);
+  return derniereReaction;
+}
+
+async function apresAccueil(texte) {                // la discussion d'accueil n'est pas notée
+  setStatut("reflechit", "Thomas réfléchit");
+  let say = textes[L()].apres;
+  try {
+    const d = await appeler("/smalltalk", { text: texte });
+    if (d.say) say = d.say;
+  } catch (e) {}
+  etape = "question"; qNum = 1; enRelance = false; majProgression();
+  dire([say, premiereQuestion], "neutral", () => ouvrirEcoute(repondre));
+}
+
+async function repondre(texte) {
+  setStatut("reflechit", "Thomas réfléchit");
+  let d;
+  try { d = await appeler("/answer", { text: texte }); }
+  catch (e) { setStatut("", "Connexion au serveur perdue"); ouvrirEcoute(repondre); return; }
+  if (d.error) { setStatut("", d.error); return; }
+
+  if (d.intent) {                                   // discussion libre : pas de note
+    const phrases = [d.say];
+    if (d.repeat && d.question) phrases.push(d.question);
+    dire(phrases, "neutral", () => ouvrirEcoute(repondre));
+    return;
+  }
+
+  const sc = textes[L()];
+  if (window.rendreJury) window.rendreJury(d);      // tableau de bord : pourcentages, barres, tableau
+  const der = $("derniereReponse");
+  der.innerHTML = '<h5>Votre réponse, annotée</h5><div class="surligne"></div>';
+  der.querySelector(".surligne").innerHTML = d.highlighted;
+
+  const phrases = [d.react || varie(sc.reactions[d.reaction])];
+  if (d.remark && !d.react) phrases.push(d.remark);
+  if (d.next_question) {
+    if (d.next_action === "followup") enRelance = true; else { enRelance = false; qNum++; }
+    majProgression();
+    phrases.push(d.next_question.text);
+    dire(phrases, d.reaction, () => ouvrirEcoute(repondre));
+  } else {
+    etape = "fin"; majProgression();
+    sc.fin.forEach(x => phrases.push(x));
+    dire(phrases, d.reaction, () => arreter());
+  }
+}
+
+// ---------- Démarrage et arrêt ----------
+async function preparerAnalyseur() {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const ctx = contexteAudio();
+    analyseur = ctx.createAnalyser(); analyseur.fftSize = 1024;
+    ctx.createMediaStreamSource(micStream).connect(analyseur);
+    donneesOnde = new Uint8Array(analyseur.fftSize);
+  } catch (e) { analyseur = null; console.warn("[micro]", e); }
+}
+async function demarrer() {
+  if (actif || !head) return;
+  actif = true; enPause = false; attente = null;
+  etape = "accueil"; qNum = 0; enRelance = false; majProgression(); majIcones();
+  $("fil").replaceChildren(); afficherCourant("", "");
+  $("btnDemarrer").classList.add("cache"); $("btnFin").classList.remove("cache");
+  $("langue").disabled = true; $("scenario").disabled = true;
+  try { await contexteAudio().resume(); } catch (e) {}
+  setStatut("reflechit", "Préparation de l'entretien");
+  await preparerAnalyseur();
+  try {
+    const d = await appeler("/start", { lang: L(), scenario: $("scenario").value });
+    premiereQuestion = d.question ? d.question.text : "";
+    if (d.total) TOTAL_QUESTIONS = d.total;
+  } catch (e) { arreter("Le serveur ne répond pas : regardez la fenêtre PowerShell"); return; }
+  dire(textes[L()].accueil, "neutral", () => ouvrirEcoute(apresAccueil));
+}
+function arreter(message) {
+  const etait = actif;
+  actif = false; attente = null; enPause = false;
+  arreterEcoute();
+  speechSynthesis.cancel();
+  try { if (head) head.stopSpeaking(); } catch (e) {}
+  expression("neutral"); setOnde("repos");
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; analyseur = null; }
+  setStatut("", typeof message === "string" ? message : (etait ? "Entretien terminé" : "Prêt"));
+  $("btnDemarrer").classList.remove("cache"); $("btnFin").classList.add("cache");
+  $("langue").disabled = false; $("scenario").disabled = false;
+  majIcones(); majEntree();
+}
+
+// ---------- Boutons ----------
+$("btnDemarrer").addEventListener("click", demarrer);
+$("btnFin").addEventListener("click", () => arreter());
+$("btnMicro").addEventListener("click", () => {
+  micOn = !micOn; majIcones();
+  if (!actif) return;
+  if (!micOn) { arreterEcoute(); setOnde("repos"); if (attente) setStatut("", "Micro coupé : écrivez votre réponse"); }
+  else if (attente && !enPause) ecouter(attente);
+});
+$("btnSon").addEventListener("click", () => { sonOn = !sonOn; majIcones(); appliquerVolume(); });
+$("btnPause").addEventListener("click", () => {
+  if (!actif) return;
+  enPause = !enPause; majIcones();
+  if (enPause) { arreterEcoute(); setOnde("repos"); setStatut("", "Entretien en pause"); }
+  else if (attente && micOn) ecouter(attente);
+});
+const basculerReglages = () => $("reglages").classList.toggle("cache");
+$("btnReglages").addEventListener("click", basculerReglages);
+$("btnReglagesHaut").addEventListener("click", basculerReglages);
+document.addEventListener("click", e => {
+  if (!$("reglages").contains(e.target) && !e.target.closest("#btnReglages, #btnReglagesHaut"))
+    $("reglages").classList.add("cache");
+});
+$("volume").addEventListener("input", e => {
+  volume = +e.target.value; $("volVal").textContent = Math.round(volume * 100) + " %"; appliquerVolume();
+});
+$("silence").addEventListener("input", e => {
+  silenceMs = +e.target.value * 1000; $("silVal").textContent = e.target.value + " s";
+});
+
+majIcones(); majEntree(); majProgression();
+initAvatar();
+</script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ApexArena</title>
+<style>
+  body { font-family: sans-serif; background:#111827; color:#e5e7eb; margin:0; padding:20px; }
+  .wrap { display:flex; gap:20px; max-width:1100px; margin:auto; flex-wrap:wrap; }
+  .gauche { flex:1; min-width:300px; text-align:center; }
+  .droite { flex:1; min-width:300px; }
+  #avatar { transition: transform .4s; display:inline-block; }
+  #avatar.nod { transform: translateY(12px); }
+  #avatar.frown { transform: rotate(-6deg); }
+  button { font-size:18px; padding:10px 20px; cursor:pointer; margin:6px; }
+  .carte { background:#1f2937; border-radius:8px; padding:10px; margin-bottom:10px; }
+  .pense { color:#fca5a5; font-style:italic; }
+  #journal { max-height:260px; overflow:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="gauche">
+    <h2>ApexArena</h2>
+    <p>Langue : <select id="langue"><option value="fr">Français</option><option value="en">English</option></select>
+       Scénario : <select id="scenario">
+         <option value="general">general</option><option value="tech">tech</option>
+         <option value="banque">banque</option><option value="callcenter">callcenter</option></select>
+       Voix : <select id="mode"><option value="en_ligne">En ligne (naturel)</option><option value="hors_ligne">Hors ligne</option></select></p>
+
+    <div id="avatar">
+      <svg width="240" height="280" viewBox="0 0 240 280">
+        <rect x="95" y="190" width="50" height="40" fill="#d6a27c"/>
+        <rect x="40" y="225" width="160" height="55" rx="25" fill="#1e3a8a"/>
+        <ellipse cx="120" cy="115" rx="75" ry="90" fill="#e8b48f"/>
+        <path d="M45 100 Q120 -10 195 100 Q185 50 120 45 Q55 50 45 100Z" fill="#3b2a20"/>
+        <ellipse cx="90" cy="105" rx="13" ry="9" fill="#fff"/>
+        <ellipse cx="150" cy="105" rx="13" ry="9" fill="#fff"/>
+        <circle cx="90" cy="105" r="5" fill="#222"/>
+        <circle cx="150" cy="105" r="5" fill="#222"/>
+        <rect id="paupiere" x="75" y="94" width="90" height="0" fill="#e8b48f"/>
+        <path id="sourcilG" d="M75 88 Q90 80 105 88" stroke="#3b2a20" stroke-width="4" fill="none"/>
+        <path id="sourcilD" d="M135 88 Q150 80 165 88" stroke="#3b2a20" stroke-width="4" fill="none"/>
+        <ellipse id="bouche" cx="120" cy="165" rx="20" ry="3" fill="#7f1d1d"/>
+      </svg>
+    </div>
+    <p id="etat" style="font-weight:bold;min-height:24px"></p>
+    <button id="bouton" onclick="basculer()">🎤 Démarrer l'entretien</button>
+    <div class="carte" id="derniere"></div>
+  </div>
+
+  <div class="droite">
+    <h3>Ce qu'ils pensent vraiment</h3>
+    <div class="carte" id="pensees">(en attente de ta première réponse)</div>
+    <h3>Conversation</h3>
+    <div class="carte" id="journal"></div>
+  </div>
+</div>
+
+<script>
+const codes = { fr: "fr-FR", en: "en-US" };
+const SILENCE = 2500;   // ms de silence avant que le jury réponde (3500 si il te coupe)
+const PAUSE = 400;
+
+// Voix de femme pour Claire
+const preferences = {
+  fr: { en_ligne: ["Denise", "Vivienne"], hors_ligne: ["Hortense", "Julie"] },
+  en: { en_ligne: ["Jenny", "Aria"],      hors_ligne: ["Zira", "Hazel"] }
+};
+const ton = {
+  nod:     { dpitch: +0.15, drate: +0.07 },
+  frown:   { dpitch: -0.15, drate: -0.10 },
+  neutral: { dpitch: 0,     drate: 0 }
+};
+const textes = {
+  fr: {
+    accueil: ["Bonjour et bienvenue ! Je m'appelle Claire, je mène cet entretien. Installez-vous, prenez votre temps.",
+              "Avant de commencer, comment s'est passé votre trajet ?"],
+    apres: "Très bien, merci. Alors on commence.",
+    reactions: {
+      nod:     ["Ah, très bien, c'est clair.", "Oh, excellent. J'aime ça.", "Voilà qui est solide."],
+      frown:   ["Hum... il me manque un exemple concret.", "Bon... j'attendais plus de précision.", "Je reste sur ma faim."],
+      neutral: ["D'accord, merci.", "Ah d'accord, je vois.", "Bien noté."]
+    },
+    fin: ["Nous avons terminé. Merci pour vos réponses.", "Nous allons maintenant délibérer."]
+  },
+  en: {
+    accueil: ["Hello and welcome! My name is Claire, I will run this interview. Please take a seat, take your time.",
+              "Before we start, how was your trip here?"],
+    apres: "Great, thank you. Let us begin.",
+    reactions: {
+      nod:     ["Ah, very good, that is clear.", "Oh, excellent. I like that.", "That is solid."],
+      frown:   ["Hum... I am missing a concrete example.", "Well... I expected more detail.", "I would like more."],
+      neutral: ["Alright, thank you.", "Ah, I see.", "Noted."]
+    },
+    fin: ["We are done. Thank you for your answers.", "We will now deliberate."]
+  }
+};
+
+let actif = false, reco = null, voix = [], bougeBouche = null;
+const L = () => document.getElementById("langue").value;
+const etat = t => document.getElementById("etat").textContent = t;
+const hasard = a => a[Math.floor(Math.random() * a.length)];
+function ecrire(qui, texte) {
+  const j = document.getElementById("journal");
+  j.innerHTML += "<p><b>" + qui + " :</b> " + texte + "</p>";
+  j.scrollTop = j.scrollHeight;
+}
+
+// ---------- Avatar : bouche, yeux, expressions ----------
+function ouvrirBouche() {
+  clearInterval(bougeBouche);
+  const b = document.getElementById("bouche");
+  bougeBouche = setInterval(() => {
+    b.setAttribute("ry", 3 + Math.random() * 14);
+    b.setAttribute("rx", 16 + Math.random() * 8);
+  }, 120);
+}
+function fermerBouche() {
+  clearInterval(bougeBouche);
+  const b = document.getElementById("bouche");
+  b.setAttribute("ry", 3); b.setAttribute("rx", 20);
+}
+function expression(reaction) {
+  const a = document.getElementById("avatar");
+  a.className = reaction === "nod" || reaction === "frown" ? reaction : "";
+  document.getElementById("sourcilG").setAttribute("d", reaction === "frown"
+    ? "M75 92 Q90 98 105 86" : "M75 88 Q90 80 105 88");
+  document.getElementById("sourcilD").setAttribute("d", reaction === "frown"
+    ? "M135 86 Q150 98 165 92" : "M135 88 Q150 80 165 88");
+}
+setInterval(() => {        // clignement des yeux
+  const p = document.getElementById("paupiere");
+  p.setAttribute("height", 22);
+  setTimeout(() => p.setAttribute("height", 0), 120);
+}, 3500);
+
+// ---------- Voix ----------
+function choisirVoix() {
+  const mode = document.getElementById("mode").value;
+  for (const p of preferences[L()][mode]) {
+    const v = voix.find(x => x.name.includes(p));
+    if (v) return v;
+  }
+  return voix[0];
+}
+function dire(phrases, reaction, apres) {
+  if (!actif) return;
+  if (phrases.length === 0) { apres(); return; }
+  const u = new SpeechSynthesisUtterance(phrases[0]);
+  u.voice = choisirVoix();
+  u.lang = codes[L()];
+  const t = ton[reaction || "neutral"];
+  u.pitch = Math.max(0, Math.min(2, 1.0 + t.dpitch));
+  u.rate  = Math.max(0.5, Math.min(2, 0.97 + t.drate));
+  u.onstart = () => { etat("Claire parle..."); ecrire("Claire", phrases[0]); ouvrirBouche(); };
+  u.onend = () => { fermerBouche(); setTimeout(() => dire(phrases.slice(1), reaction, apres), PAUSE); };
+  speechSynthesis.speak(u);
+}
+
+// ---------- Micro : écoute continue, attend le silence ----------
+function ecouter(quandFini) {
+  if (!actif) return;
+  const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Reco) { etat("Utilise Edge ou Chrome."); return; }
+  reco = new Reco();
+  reco.lang = codes[L()];
+  reco.interimResults = true;
+  reco.continuous = true;
+  let final = "", minuteur = null;
+  reco.onstart = () => etat("🎤 Je t'écoute... (prends ton temps)");
+  reco.onresult = e => {
+    let t = "";
+    for (const r of e.results) t += r[0].transcript;
+    final = t; etat("🎤 " + t);
+    clearTimeout(minuteur);
+    minuteur = setTimeout(() => reco.stop(), SILENCE);
+  };
+  reco.onerror = e => {
+    if (e.error === "not-allowed") { etat("Micro refusé : autorise-le dans Edge."); arreter(); }
+  };
+  reco.onend = () => {
+    clearTimeout(minuteur);
+    if (!actif) return;
+    if (final.trim() === "") { setTimeout(() => ecouter(quandFini), 300); return; }
+    ecrire("Moi", final);
+    quandFini(final);
+  };
+  reco.start();
+}
+
+// ---------- Liaison avec Python (tes vrais agents + Claire) ----------
+async function appeler(url, corps) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                               body: JSON.stringify(corps) });
+  return r.json();
+}
+
+let premiereQuestion = "";
+let derniere = "";
+function varie(liste) {                 // jamais deux fois la même phrase de suite
+  const choix = liste.filter(x => x !== derniere);
+  derniere = hasard(choix.length ? choix : liste);
+  return derniere;
+}
+
+// Discussion d'accueil : Claire répond librement, sans note
+async function apresAccueil(texte) {
+  etat("Claire réfléchit...");
+  let say = textes[L()].apres;
+  try {
+    const d = await appeler("/smalltalk", { text: texte });
+    if (d.say) say = d.say;
+  } catch (e) { /* serveur injoignable : phrase de secours */ }
+  dire([say, premiereQuestion], "neutral", () => ecouter(repondre));
+}
+
+async function repondre(texte) {
+  etat("Claire réfléchit...");
+  const d = await appeler("/answer", { text: texte });
+  if (d.error) { etat(d.error); return; }
+
+  // Ce n'était pas une vraie réponse : Claire réagit à la situation, sans noter
+  if (d.intent) {
+    const phrases = [d.say];
+    if (d.repeat && d.question) phrases.push(d.question);
+    dire(phrases, "neutral", () => ecouter(repondre));
+    return;
+  }
+
+  const sc = textes[L()];
+  document.getElementById("pensees").innerHTML =
+    "<b>Expert</b> (" + d.expert.score + "/5)<br>Dit : " + d.expert.says +
+    "<br><span class='pense'>Pense : " + d.expert.thinks + "</span><hr>" +
+    "<b>RH</b> (" + d.hr.score + "/5)<br>Dit : " + d.hr.says +
+    "<br><span class='pense'>Pense : " + d.hr.thinks + "</span><hr>" +
+    "Score final : <b>" + d.final.toFixed(1) + "</b>" +
+    (d.disagreement ? " ⚠️ désaccord dans le jury" : "");
+  document.getElementById("derniere").innerHTML =
+    "Surnom : <b>" + d.nickname + "</b><br>" + d.highlighted;
+
+  expression(d.reaction);
+  const phrases = [varie(sc.reactions[d.reaction])];
+  if (d.remark) phrases.push(d.remark);          // remarque sur ce que tu as dit
+  if (d.next_question) {
+    phrases.push(d.next_question.text);
+    dire(phrases, d.reaction, () => { expression("neutral"); ecouter(repondre); });
+  } else {
+    sc.fin.forEach(x => phrases.push(x));
+    dire(phrases, d.reaction, () => { etat("Entretien terminé."); arreter(); });
+  }
+}
+
+async function basculer() {
+  if (actif) { arreter(); return; }
+  voix = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(L()));
+  if (voix.length === 0) { etat("Aucune voix pour cette langue."); return; }
+  actif = true;
+  document.getElementById("journal").innerHTML = "";
+  document.getElementById("bouton").textContent = "⏹ Arrêter";
+  const d = await appeler("/start", { lang: L(), scenario: document.getElementById("scenario").value });
+  premiereQuestion = d.question ? d.question.text : "";
+  dire(textes[L()].accueil, "neutral", () => ecouter(apresAccueil));
+}
+function arreter() {
+  actif = false;
+  speechSynthesis.cancel();
+  if (reco) reco.abort();
+  fermerBouche();
+  document.getElementById("bouton").textContent = "🎤 Démarrer l'entretien";
+}
+speechSynthesis.getVoices();
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Test avatar 3D</title>
+<style>
+  body { margin:0; background:#111827; color:#e5e7eb; font-family:sans-serif; }
+  #avatar { width:100vw; height:68vh; }
+  #barre { padding:10px; }
+  #texte { width:65%; font-size:16px; padding:6px; }
+  button { font-size:16px; padding:8px 16px; cursor:pointer; }
+  #etat { padding:10px; font-size:13px; white-space:pre-wrap; font-family:monospace; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js/+esm",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+  "talkinghead": "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.7/modules/talkinghead.mjs"
+}}
+</script>
+</head>
+<body>
+<div id="avatar"></div>
+<div id="barre">
+  <input id="texte" value="Bonjour, je suis votre recruteur. Ravi de vous rencontrer. Parlez-moi de votre parcours.">
+  <button id="parler" disabled>🔊 Parler</button>
+</div>
+<div id="etat">Démarrage...</div>
+
+<script type="module">
+const etat = document.getElementById("etat");
+const bouton = document.getElementById("parler");
+let head;
+
+try {
+  const { TalkingHead } = await import("talkinghead");
+  head = new TalkingHead(document.getElementById("avatar"), {
+    lipsyncModules: ["fr"],
+    cameraView: "upper"
+  });
+  await head.showAvatar({
+    url: "/avatar/avatar.glb",
+    body: "M",
+    avatarMood: "neutral",
+    lipsyncLang: "fr",
+    baseline: { headRotateX: -0.2 }     // règle l'angle de la tête (voir les instructions)
+  });
+  etat.textContent = "Avatar chargé ✅ Clique sur « Parler ».";
+  bouton.disabled = false;
+} catch (e) {
+  etat.textContent = "ÉCHEC du chargement\n" + e.message + "\n" + (e.stack || "");
+  console.error(e);
+}
+
+function b64versBuffer(b64) {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr.buffer;
+}
+
+bouton.onclick = async () => {
+  const texte = document.getElementById("texte").value.trim();
+  if (!texte) return;
+  bouton.disabled = true;
+  try {
+    etat.textContent = "Génération de la voix...";
+    const ctx = head.audioCtx || new AudioContext();
+    await ctx.resume();                     // le navigateur exige un clic avant de jouer du son
+
+    const r = await fetch("/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ text: texte, lang: "fr" }) });
+    const d = await r.json();
+    if (d.error) { etat.textContent = "Erreur voix : " + d.error; return; }
+
+    const buf = await ctx.decodeAudioData(b64versBuffer(d.audio));
+    let words, wtimes, wdurations, source;
+
+    if (d.words.length > 0) {
+      words = d.words.map(w => w.text);
+      wtimes = d.words.map(w => w.offset);
+      wdurations = d.words.map(w => w.duration);
+      source = "temps réels des mots";
+    } else {                                 // secours : on répartit le temps selon la longueur des mots
+      words = texte.split(/\s+/).filter(Boolean);
+      const total = buf.duration * 1000;
+      const poids = words.map(m => m.length + 1);
+      const somme = poids.reduce((a, b) => a + b, 0);
+      wtimes = []; wdurations = [];
+      let t = 0;
+      for (const p of poids) { const dur = total * p / somme; wtimes.push(t); wdurations.push(dur); t += dur; }
+      source = "temps estimés";
+    }
+
+    head.speakAudio({ audio: buf, words: words, wtimes: wtimes, wdurations: wdurations }, { lipsyncLang: "fr" });
+    etat.textContent = "Il parle (" + source + ", " + buf.duration.toFixed(1) + " s)";
+  } catch (e) {
+    etat.textContent = "Erreur : " + e.message + "\n" + (e.stack || "");
+    console.error(e);
+  } finally {
+    bouton.disabled = false;
+  }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Test micro ApexArena</title></head>
+<body style="font-family:sans-serif;padding:20px">
+  <h2>Test : je parle, le jury réagit</h2>
+
+  <p>Langue :
+    <select id="langue">
+      <option value="fr">Français</option>
+      <option value="en">English</option>
+    </select>
+  </p>
+
+  <button onclick="ecouter()">🎤 Parler</button>
+  <p id="etat" style="font-weight:bold"></p>
+  <p>Tu as dit : <i id="texte"></i></p>
+  <p>Réaction du jury : <b id="reaction"></b></p>
+
+<script>
+const codes = { fr: "fr-FR", en: "en-US" };
+
+// Pour chaque réaction : un ton (pitch, rate) et une phrase
+const reactions = {
+  fr: {
+    nod:     { pitch: 1.1,  rate: 1.05, text: "Très bien, c'est clair et précis !" },
+    frown:   { pitch: 0.85, rate: 0.88, text: "Hum... c'est un peu court. Pouvez-vous préciser ?" },
+    neutral: { pitch: 1.0,  rate: 1.0,  text: "D'accord, merci." }
+  },
+  en: {
+    nod:     { pitch: 1.1,  rate: 1.05, text: "Very good, that is clear and precise!" },
+    frown:   { pitch: 0.85, rate: 0.88, text: "Hmm... that is a bit short. Can you be more specific?" },
+    neutral: { pitch: 1.0,  rate: 1.0,  text: "Alright, thank you." }
+  }
+};
+
+// Règle simple (provisoire) pour tester : on jugera sur la longueur et les chiffres
+function juger(texte) {
+  const mots = texte.trim().split(/\s+/).length;
+  const aChiffre = /\d/.test(texte);
+  if (mots < 8) return "frown";
+  if (mots > 25 || aChiffre) return "nod";
+  return "neutral";
+}
+
+function repondre(reaction, langue) {
+  const r = reactions[langue][reaction];
+  const voix = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(langue));
+  const u = new SpeechSynthesisUtterance(r.text);
+  if (voix.length) u.voice = voix[0];
+  u.lang = codes[langue];
+  u.pitch = r.pitch;
+  u.rate = r.rate;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+function ecouter() {
+  const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Reco) {
+    document.getElementById("etat").textContent = "Reconnaissance vocale non supportée : utilise Edge ou Chrome.";
+    return;
+  }
+  const langue = document.getElementById("langue").value;
+  const reco = new Reco();
+  reco.lang = codes[langue];
+  reco.interimResults = true;      // affiche le texte pendant que tu parles
+  reco.continuous = false;         // s'arrête quand tu fais une pause
+  let final = "";
+
+  reco.onstart = () => document.getElementById("etat").textContent = "🎤 Je t'écoute...";
+  reco.onresult = (e) => {
+    let t = "";
+    for (const r of e.results) t += r[0].transcript;
+    final = t;
+    document.getElementById("texte").textContent = t;
+  };
+  reco.onerror = (e) => document.getElementById("etat").textContent = "Erreur : " + e.error;
+  reco.onend = () => {
+    document.getElementById("etat").textContent = "";
+    if (final.trim() === "") return;
+    const reaction = juger(final);
+    document.getElementById("reaction").textContent = reaction;
+    repondre(reaction, langue);
+  };
+  reco.start();
+}
+speechSynthesis.getVoices();
+</script>
+</body>
+</html>

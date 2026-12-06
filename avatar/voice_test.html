@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Test voix ApexArena</title></head>
+<body style="font-family:sans-serif;padding:20px">
+  <h2>Test des voix du jury</h2>
+
+  <p>Langue :
+    <select id="langue" onchange="charger()">
+      <option value="fr">Français</option>
+      <option value="en">English</option>
+    </select>
+  </p>
+
+  <p>Mode :
+    <select id="mode">
+      <option value="hors_ligne">Hors ligne (Paul, Julie, Hortense)</option>
+      <option value="en_ligne">En ligne naturel (Henri, Rémy, Denise)</option>
+    </select>
+  </p>
+
+  <button onclick="parler('Recruteur')">Recruteur</button>
+  <button onclick="parler('Expert')">Expert</button>
+  <button onclick="parler('RH')">RH</button>
+
+  <p id="info" style="font-weight:bold"></p>
+  <h3 id="titre"></h3>
+  <ul id="liste"></ul>
+
+<script>
+const textes = {
+  fr: {
+    Recruteur: "Bonjour, je suis le recruteur. Parlez-moi de votre parcours.",
+    Expert:    "Je suis l'expert technique. Expliquez-moi un projet dont vous êtes fier.",
+    RH:        "Je représente les ressources humaines. Pourquoi voulez-vous ce poste ?"
+  },
+  en: {
+    Recruteur: "Hello, I am the recruiter. Tell me about your background.",
+    Expert:    "I am the technical expert. Explain a project you are proud of.",
+    RH:        "I represent human resources. Why do you want this position?"
+  }
+};
+
+const codes = { fr: "fr-FR", en: "en-US" };
+
+// Voix préférées, par langue puis par mode, puis par membre du jury
+const preferences = {
+  fr: {
+    hors_ligne: {
+      Recruteur: ["Paul", "Hortense"],
+      Expert:    ["Julie", "Hortense"],
+      RH:        ["Hortense", "Julie"]
+    },
+    en_ligne: {
+      Recruteur: ["Henri", "Paul"],
+      Expert:    ["Rémy", "Julie"],
+      RH:        ["Denise", "Hortense"]
+    }
+  },
+  en: {
+    hors_ligne: {
+      Recruteur: ["Mark", "David"],
+      Expert:    ["David", "Mark"],
+      RH:        ["Zira", "Hazel"]
+    },
+    en_ligne: {
+      Recruteur: ["Guy", "Mark"],
+      Expert:    ["Davis", "David"],
+      RH:        ["Jenny", "Zira"]
+    }
+  }
+};
+
+// Chaque membre du jury a une hauteur et une vitesse différentes
+const jury = {
+  Recruteur: { pitch: 0.9,  rate: 0.95 },
+  Expert:    { pitch: 1.0,  rate: 1.0 },
+  RH:        { pitch: 1.05, rate: 1.0 }
+};
+
+let voix = [];
+
+function choisirVoix(nom, mode, langue) {
+  // On cherche la première voix préférée qui existe sur ce PC
+  for (const prefere of preferences[langue][mode][nom]) {
+    const trouvee = voix.find(v => v.name.includes(prefere));
+    if (trouvee) return trouvee;
+  }
+  return voix[0];   // repli : n'importe quelle voix de la langue
+}
+
+function charger() {
+  const l = document.getElementById("langue").value;
+  voix = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(l));
+  document.getElementById("titre").textContent =
+    "Voix disponibles (" + voix.length + ") :";
+  document.getElementById("liste").innerHTML = voix.length
+    ? voix.map(v => "<li>" + v.name + " (" + v.lang + ")</li>").join("")
+    : "<li style='color:red'>Aucune voix pour cette langue sur ce PC.</li>";
+}
+speechSynthesis.onvoiceschanged = charger;
+charger();
+
+function parler(nom) {
+  const l = document.getElementById("langue").value;
+  const mode = document.getElementById("mode").value;
+  if (voix.length === 0) {
+    document.getElementById("info").textContent = "Aucune voix installée pour cette langue.";
+    return;
+  }
+  const j = jury[nom];
+  const u = new SpeechSynthesisUtterance(textes[l][nom]);
+  u.voice = choisirVoix(nom, mode, l);
+  u.pitch = j.pitch;
+  u.rate = j.rate;
+  u.lang = codes[l];
+  u.onstart = () => document.getElementById("info").textContent =
+    nom + " parle avec la voix : " + u.voice.name;
+  u.onend = () => document.getElementById("info").textContent = "";
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+</script>
+</body>
+</html>
