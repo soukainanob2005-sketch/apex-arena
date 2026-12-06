@@ -5,3 +5,6 @@ __pycache__/
 *.env
 .vscode/
 Thumbs.db
+.venv/
+output/
+cv_adapte*
