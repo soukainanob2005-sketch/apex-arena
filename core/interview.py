@@ -8,10 +8,12 @@ from core.orchestrator import Orchestrator
 
 
 class Interview:
-    def __init__(self, lang: str = "fr", scenario: str = "general", max_questions: int = 5):
+    def __init__(self, lang: str = "fr", scenario: str = "general", max_questions: int = 5,
+                 extra_questions=None):
         self.max_questions = max_questions
         self.orch = Orchestrator()
-        self.orch.register(RecruiterAgent("Recruteur", "pose les questions", lang, scenario))
+        self.orch.register(RecruiterAgent("Recruteur", "pose les questions", lang, scenario,
+                                          extra_questions=extra_questions))
         self.orch.register(ObserverAgent("Observer", "analyse la forme", lang))
         self.orch.register(ExpertAgent("Expert", "juge le fond", lang))
         self.orch.register(HRAgent("RH", "juge la structure", lang))

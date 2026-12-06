@@ -10,6 +10,9 @@ QUESTIONS_DIR = Path(__file__).resolve().parent.parent / "data" / "questions"
 # Niveaux de difficulté (FR et EN) -> rang
 RANG = {"easy": 0, "facile": 0, "medium": 1, "moyen": 1, "hard": 2, "difficile": 2}
 
+# Colonnes attendues dans la banque de questions
+COLONNES = ["id", "scenario", "question", "followup", "keywords", "category", "difficulty"]
+
 # Questions qui n'ont pas leur place au milieu de l'entretien (présentation et clôture)
 EXCLUES = (
     r"(?:présent\w*[- ]vous|vous présenter|votre présentation|parlez-moi de (?:vous|votre parcours)|"
@@ -19,14 +22,43 @@ EXCLUES = (
 )
 
 
+def _extra_en_tableau(extra_questions, lang):
+    """Transforme la liste de questions générées (ex. depuis l'offre) en tableau pandas."""
+    lignes = []
+    for q in extra_questions or []:
+        mots = q.get("keywords", "")
+        if isinstance(mots, (list, tuple)):
+            mots = ";".join(str(m) for m in mots)
+        suite = q.get("followup") or (
+            "Pouvez-vous développer avec un exemple concret ?" if lang == "fr"
+            else "Can you elaborate with a concrete example?"
+        )
+        lignes.append({
+            "id": int(q["id"]),
+            "scenario": q.get("scenario", "offre"),
+            "question": q["question"],
+            "followup": suite,
+            "keywords": mots,
+            "category": q.get("category", "technique"),
+            "difficulty": q.get("difficulty", "medium"),
+        })
+    return pd.DataFrame(lignes, columns=COLONNES)
+
+
 class RecruiterAgent(Agent):
-    def __init__(self, name: str, role: str, lang: str = "fr", scenario: str = "general", total: int = 6):
+    def __init__(self, name: str, role: str, lang: str = "fr", scenario: str = "general",
+                 total: int = 6, extra_questions=None):
         super().__init__(name, role)
         self.lang = lang
         self.total = max(1, total)    # nombre de questions principales prévues (pour la montée en difficulté)
         bank = pd.read_csv(QUESTIONS_DIR / f"questions_{lang}.csv", encoding="utf-8")
         # Questions générales + celles du scénario choisi
-        self.bank = bank[bank["scenario"].isin(["general", scenario])]
+        bank = bank[bank["scenario"].isin(["general", scenario])]
+        # Questions générées à partir de l'offre (id >= 1000) : ajoutées à la banque
+        extra = _extra_en_tableau(extra_questions, lang)
+        if not extra.empty:
+            bank = pd.concat([bank, extra], ignore_index=True)
+        self.bank = bank
         self.asked = []       # ids des questions déjà posées
         self.last_id = None   # dernière question posée (pour la relance)
 
