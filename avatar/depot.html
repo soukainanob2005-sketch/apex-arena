@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApexArena : préparer mon entretien</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --card: #141b33;
+    --card-2: #1b2445;
+    --line: #2a3563;
+    --text: #eef1ff;
+    --muted: #9aa5d1;
+    --accent: #6c8cff;
+    --accent-2: #8f6cff;
+    --ok: #3ddc97;
+    --err: #ff6b7a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 600px at 20% -10%, #1a2250 0%, transparent 60%),
+                radial-gradient(900px 500px at 100% 0%, #2a1a50 0%, transparent 55%),
+                var(--bg);
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 40px 20px 60px; }
+  header { text-align: center; margin-bottom: 32px; }
+  .logo { font-size: 14px; letter-spacing: 3px; color: var(--accent); font-weight: 700; }
+  h1 { margin: 10px 0 8px; font-size: 34px; }
+  header p { margin: 0 auto; max-width: 560px; color: var(--muted); line-height: 1.5; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: linear-gradient(180deg, var(--card), var(--card-2));
+    border: 1px solid var(--line); border-radius: 18px; padding: 22px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .card h2 { margin: 0 0 4px; font-size: 20px; }
+  .card .sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .num {
+    display: inline-flex; width: 26px; height: 26px; border-radius: 50%;
+    align-items: center; justify-content: center; margin-right: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    font-size: 14px; font-weight: 700;
+  }
+
+  .tabs { display: flex; gap: 6px; background: #0e1430; padding: 4px; border-radius: 12px; margin-bottom: 14px; }
+  .tab {
+    flex: 1; padding: 9px 4px; border: 0; border-radius: 9px; cursor: pointer;
+    background: transparent; color: var(--muted); font-size: 13px; font-weight: 600;
+  }
+  .tab.active { background: var(--accent); color: #fff; }
+
+  .drop {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; min-height: 170px; padding: 18px; text-align: center; cursor: pointer;
+    border: 2px dashed var(--line); border-radius: 14px; background: #0e1430;
+    transition: .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: #121a3b; }
+  .drop .icon { font-size: 34px; }
+  .drop strong { font-size: 15px; }
+  .drop span { color: var(--muted); font-size: 13px; }
+  .drop.has-file { border-style: solid; border-color: var(--ok); }
+  .filename { color: var(--ok); font-weight: 600; word-break: break-all; }
+  input[type=file] { display: none; }
+
+  textarea, input[type=url] {
+    width: 100%; padding: 14px; border-radius: 14px; border: 1px solid var(--line);
+    background: #0e1430; color: var(--text); font: 14px/1.5 "Segoe UI", sans-serif;
+  }
+  textarea { min-height: 170px; resize: vertical; }
+  textarea:focus, input[type=url]:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .count { text-align: right; color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 10px; }
+  .hidden { display: none; }
+
+  .options {
+    margin-top: 20px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+    justify-content: space-between;
+  }
+  .options label { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  select {
+    background: #0e1430; color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 10px; font-size: 14px;
+  }
+
+  .actions { margin-top: 26px; text-align: center; }
+  .go {
+    border: 0; cursor: pointer; padding: 16px 42px; border-radius: 14px;
+    font-size: 17px; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 10px 24px rgba(108,140,255,.35); transition: .15s;
+  }
+  .go:hover { transform: translateY(-2px); }
+  .go:disabled { opacity: .5; cursor: wait; transform: none; }
+  .msg { margin-top: 16px; min-height: 22px; font-size: 14px; }
+  .msg.err { color: var(--err); }
+  .msg.ok { color: var(--ok); }
+
+  .privacy {
+    margin-top: 26px; padding: 14px 16px; border-radius: 12px; font-size: 13px;
+    color: var(--muted); background: #0e1430; border: 1px solid var(--line); line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">APEXARENA</div>
+    <h1>Préparons votre entretien</h1>
+    <p>Déposez votre CV et l'offre d'emploi. Thomas adaptera ses questions au poste, et votre CV pourra être reformulé selon les mots-clés de l'offre.</p>
+  </header>
+
+  <div class="grid">
+    <!-- CV -->
+    <section class="card" id="cv">
+      <h2><span class="num">1</span>Votre CV</h2>
+      <p class="sub">PDF, Word (.docx) ou texte collé</p>
+      <div class="tabs">
+        <button class="tab active" data-mode="file">Envoyer un fichier</button>
+        <button class="tab" data-mode="text">Coller le texte</button>
+      </div>
+      <div class="pane pane-file">
+        <label class="drop">
+          <div class="icon">📄</div>
+          <strong>Glissez votre fichier ici</strong>
+          <span>ou cliquez pour parcourir</span>
+          <div class="filename"></div>
+          <input type="file" accept=".pdf,.docx,.txt">
+        </label>
+      </div>
+      <div class="pane pane-text hidden">
+        <textarea placeholder="Collez ici le texte de votre CV…"></textarea>
+        <div class="count">0 caractère</div>
+      </div>
+    </section>
+
+    <!-- OFFRE -->
+    <section class="card" id="offre">
+      <h2><span class="num">2</span>L'offre d'emploi</h2>
+      <p class="sub">Fichier, texte collé ou lien</p>
+      <div class="tabs">
+        <button class="tab active" data-mode="file">Fichier</button>
+        <button class="tab" data-mode="text">Coller le texte</button>
+        <button class="tab" data-mode="link">Coller un lien</button>
+      </div>
+      <div class="pane pane-file">
+        <label class="drop">
+          <div class="icon">💼</div>
+          <strong>Glissez votre fichier ici</strong>
+          <span>ou cliquez pour parcourir</span>
+          <div class="filename"></div>
+          <input type="file" accept=".pdf,.docx,.txt">
+        </label>
+      </div>
+      <div class="pane pane-text hidden">
+        <textarea placeholder="Collez ici le texte de l'offre d'emploi…"></textarea>
+        <div class="count">0 caractère</div>
+      </div>
+      <div class="pane pane-link hidden">
+        <input type="url" placeholder="https://exemple.com/offre-emploi">
+        <div class="hint">🔗 Fonctionne avec la plupart des pages publiques. Certains sites (LinkedIn, Indeed…) bloquent la lecture : si ça échoue, collez le texte de l'offre à la place.</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="options">
+    <label>Langue de l'entretien
+      <select id="lang">
+        <option value="fr">Français</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    <label>Objectif
+      <select id="objectif">
+        <option value="both">Entretien + CV reformulé</option>
+        <option value="entretien">Entretien seulement</option>
+        <option value="cv">CV reformulé seulement</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="actions">
+    <button class="go" id="go">Analyser et continuer</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="privacy">
+    🔒 <strong>Confidentialité :</strong> votre CV et l'offre servent uniquement à cette session. Si le modèle de langue (Groq) est utilisé, le texte est envoyé à ce service pour être analysé. N'envoyez pas d'informations dont vous n'avez pas besoin.
+  </div>
+</div>
+
+<script>
+  const state = { cv: { file: null }, offre: { file: null } };
+
+  function afficher(texte, type) {
+    const m = document.getElementById("msg");
+    m.textContent = texte;
+    m.className = "msg " + (type || "");
+  }
+
+  function setup(id) {
+    const card = document.getElementById(id);
+    const tabs = card.querySelectorAll(".tab");
+    const drop = card.querySelector(".drop");
+    const input = card.querySelector("input[type=file]");
+    const name = card.querySelector(".filename");
+    const area = card.querySelector("textarea");
+    const count = card.querySelector(".count");
+
+    tabs.forEach(t => t.addEventListener("click", () => {
+      tabs.forEach(x => x.classList.remove("active"));
+      t.classList.add("active");
+      card.querySelectorAll(".pane").forEach(p => p.classList.add("hidden"));
+      card.querySelector(".pane-" + t.dataset.mode).classList.remove("hidden");
+    }));
+
+    function choisir(file) {
+      if (!file) return;
+      if (!/\.(pdf|docx|txt)$/i.test(file.name)) {
+        afficher("Format non pris en charge : utilisez PDF, DOCX ou TXT.", "err");
+        return;
+      }
+      state[id].file = file;
+      name.textContent = "✓ " + file.name;
+      drop.classList.add("has-file");
+      afficher("", "");
+    }
+
+    input.addEventListener("change", () => choisir(input.files[0]));
+    ["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", ev => choisir(ev.dataTransfer.files[0]));
+    area.addEventListener("input", () => { count.textContent = area.value.length + " caractères"; });
+  }
+
+  function lire(id) {
+    const card = document.getElementById(id);
+    const mode = card.querySelector(".tab.active").dataset.mode;
+    if (mode === "file") return { mode, file: state[id].file, text: "", url: "" };
+    if (mode === "text") return { mode, file: null, text: card.querySelector("textarea").value.trim(), url: "" };
+    return { mode, file: null, text: "", url: card.querySelector("input[type=url]").value.trim() };
+  }
+
+  setup("cv");
+  setup("offre");
+
+  document.getElementById("go").addEventListener("click", async () => {
+    const cv = lire("cv");
+    const offre = lire("offre");
+
+    if (!cv.file && cv.text.length < 30) { afficher("Ajoutez votre CV (fichier ou texte).", "err"); return; }
+    if (offre.mode === "file" && !offre.file) { afficher("Ajoutez le fichier de l'offre.", "err"); return; }
+    if (offre.mode === "text" && offre.text.length < 30) { afficher("Collez le texte de l'offre.", "err"); return; }
+    if (offre.mode === "link" && !/^https?:\/\//i.test(offre.url)) {
+      afficher("Le lien doit commencer par http:// ou https://", "err"); return;
+    }
+
+    const data = new FormData();
+    if (cv.file) data.append("cv_file", cv.file); else data.append("cv_text", cv.text);
+    if (offre.mode === "file") data.append("offre_file", offre.file);
+    else if (offre.mode === "text") data.append("offre_text", offre.text);
+    else data.append("offre_url", offre.url);
+    data.append("lang", document.getElementById("lang").value);
+    data.append("objectif", document.getElementById("objectif").value);
+
+    const bouton = document.getElementById("go");
+    bouton.disabled = true;
+    afficher("Analyse en cours…", "");
+    try {
+      const rep = await fetch("/analyse", { method: "POST", body: data });
+      const json = await rep.json();
+      if (!rep.ok) throw new Error(json.erreur || "Erreur du serveur");
+      afficher("Analyse terminée.", "ok");
+      // La suite (aller à l'entretien) sera branchée avec server.py
+    } catch (e) {
+      afficher("Le serveur n'est pas encore prêt pour cette page : " + e.message, "err");
+    } finally {
+      bouton.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
